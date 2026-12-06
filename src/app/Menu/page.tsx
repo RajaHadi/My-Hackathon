@@ -6,7 +6,6 @@ import QualityPoints from '../HomeComponents/QualityPoints'
 import Lower from './Lower'
 import partners from "../../../public/MenuPageImg/Clients and partner.png"
 import Footer from '../HomeComponents/Footer'
-import FoodMenu from '../About/Foodmenu'
 const Menu = () => {
   return (
     <div>

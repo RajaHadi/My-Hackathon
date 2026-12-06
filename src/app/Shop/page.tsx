@@ -2,7 +2,6 @@ import React from 'react'
 import Navbar from '../Navbar'
 import Main from './Main'
 import Footer from '../HomeComponents/Footer'
-import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/nextjs'
 
 const page = () => {
   return (

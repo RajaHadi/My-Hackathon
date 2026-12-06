@@ -9,8 +9,8 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        inter: ["Inter", "sans-serif"],
-        greatVibes: ["'Great Vibes'", "cursive"], // Ensure correct quotes
+        inter: ["var(--font-inter)", "Inter", "sans-serif"],
+        greatVibes: ["var(--font-great-vibes)", "'Great Vibes'", "cursive"],
       },
     },
   },

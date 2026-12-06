@@ -1,11 +1,13 @@
 'use client';
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useState, Suspense } from 'react';
+import Link from 'next/link';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { loadStripe } from '@stripe/stripe-js';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-// Load Stripe.js
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
+// Load Stripe.js only when a publishable key is configured
+const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = stripeKey ? loadStripe(stripeKey) : null;
 
 // Wrapper component for useSearchParams
 function PaymentFormContent() {
@@ -17,15 +19,6 @@ function PaymentFormContent() {
   const amountInDollars = amountInCents / 100; // Convert cents back to dollars for display
   const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
-
-  // Debugging: Check if Stripe.js loaded
-  useEffect(() => {
-    if (!stripePromise) {
-      console.error('Stripe.js failed to load.');
-    } else {
-      console.log('Stripe.js loaded successfully.');
-    }
-  }, [stripePromise]);
 
   // Validate the amount
   if (amountInCents <= 0) {
@@ -118,8 +111,29 @@ function PaymentFormContent() {
 
 // Main component with Suspense boundary
 export default function PaymentPage() {
+  const stripe = stripePromise;
+
+  if (!stripe) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-100 p-6">
+        <div className="w-full max-w-md rounded-lg bg-white p-8 text-center shadow-lg">
+          <h2 className="text-lg font-semibold mb-2">Payments are not configured</h2>
+          <p className="text-sm text-gray-600">
+            Add your Stripe keys to <code>.env.local</code> to enable checkout.
+          </p>
+          <Link
+            href="/CheckOut"
+            className="mt-6 inline-block rounded-lg bg-[#FF9F0D] px-6 py-2 text-white transition-colors hover:bg-[#ff8700]"
+          >
+            Back to Checkout
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <Elements stripe={stripePromise}>
+    <Elements stripe={stripe}>
       <Suspense fallback={<div>Loading...</div>}>
         <PaymentFormContent />
       </Suspense>

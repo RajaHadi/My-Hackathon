@@ -1,8 +1,11 @@
-'use client';
-import React, { useEffect, useState } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { formatPrice } from "@/lib/format";
+
 type CartItem = {
   id: string;
   name: string;
@@ -11,198 +14,242 @@ type CartItem = {
   image?: string;
 };
 
+const SHIPPING_COST = 0;
+const DISCOUNT_RATE = 0.25;
+const TAX_RATE = 0.1;
+
 export default function Checkout() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [subtotal, setSubtotal] = useState(0);
+  const [ready, setReady] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
-    const savedCart = localStorage.getItem('cart');
+    const savedCart = localStorage.getItem("cart");
     const parsedCart: CartItem[] = savedCart ? JSON.parse(savedCart) : [];
-  
-    // Validate and clean cart data
+
     const validCart = parsedCart.map((item) => ({
       ...item,
-      price: item.price || 1, //
-      quantity: item.quantity || 1, 
+      id: item.id || (item as { _id?: string })._id || "",
+      price: Number(item.price) || 0,
+      quantity: Math.max(1, Number(item.quantity) || 1),
     }));
-  
-    setCartItems(validCart);
-  
-    
-    const calculatedSubtotal = validCart.reduce(
-      (sum, item) => sum + item.price * item.quantity,
-      0
-    );
-    setSubtotal(calculatedSubtotal);
-  }, []);
-  
 
-  const shippingCost:number = 0; // Adjust as needed
-  const discount :number = 0.25; // 25% discount
-  const taxRate:number = 0.1; // 10% tax
-  const discountedSubtotal = subtotal * (1 - discount);
-  const tax = discountedSubtotal * taxRate;
-  const total = discountedSubtotal + tax + shippingCost;
+    setCartItems(validCart);
+    setSubtotal(
+      validCart.reduce((sum, item) => sum + item.price * item.quantity, 0)
+    );
+    setReady(true);
+  }, []);
+
+  const discountedSubtotal = subtotal * (1 - DISCOUNT_RATE);
+  const tax = discountedSubtotal * TAX_RATE;
+  const total = discountedSubtotal + tax + SHIPPING_COST;
+
   const handlePlaceOrder = () => {
-    // Calculate the total amount
-    const shippingCost = 0;
-    const discount = 0.25;
-    const taxRate = 0.1;
-    const discountedSubtotal = subtotal * (1 - discount);
-    const tax = discountedSubtotal * taxRate;
-    const total = discountedSubtotal + tax + shippingCost;
-  
-    // Round to 2 decimal places (dollars) and convert to cents
+    if (cartItems.length === 0) return;
     const totalInCents = Math.round(total * 100);
-  
-    // Redirect to the payment page with the total amount in cents
     router.push(`/payment?amount=${totalInCents}`);
   };
 
+  const fields = [
+    { id: "firstName", label: "First name", type: "text", placeholder: "First name", required: true },
+    { id: "lastName", label: "Last name", type: "text", placeholder: "Last name", required: false },
+    { id: "email", label: "Email address", type: "email", placeholder: "Email address", required: true },
+    { id: "phone", label: "Phone number", type: "tel", placeholder: "Phone number", required: true },
+    { id: "company", label: "Company", type: "text", placeholder: "Company", required: false },
+  ];
+
   return (
-    <div className="min-h-screen bg-gray-100 flex py-16 items-center justify-center p-6">
-      <div className="w-full max-w-5xl bg-white shadow-lg rounded-lg p-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Shipping Address Section */}
+    <div className="flex min-h-screen items-center justify-center bg-gray-100 p-6 py-16">
+      <div className="w-full max-w-5xl rounded-lg bg-white p-8 shadow-lg">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           <div>
-            <h2 className="text-[20px] font-bold mb-6">Shipping Address</h2>
-            <form>
+            <h2 className="mb-6 text-[20px] font-bold">Shipping Address</h2>
+            <form onSubmit={(event) => event.preventDefault()}>
               <div className="grid grid-cols-2 gap-4">
+                {fields.slice(0, 2).map((field) => (
+                  <div key={field.id}>
+                    <label htmlFor={field.id} className="sr-only">
+                      {field.label}
+                    </label>
+                    <input
+                      id={field.id}
+                      type={field.type}
+                      placeholder={field.placeholder}
+                      required={field.required}
+                      className="w-full rounded-lg border border-gray-300 p-3 focus:border-[#FF9F0D] focus:outline-none focus:ring-2 focus:ring-[#FF9F0D]/30"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {fields.slice(2).map((field) => (
+                <div key={field.id} className="mt-4">
+                  <label htmlFor={field.id} className="sr-only">
+                    {field.label}
+                  </label>
+                  <input
+                    id={field.id}
+                    type={field.type}
+                    placeholder={field.placeholder}
+                    required={field.required}
+                    className="w-full rounded-lg border border-gray-300 p-3 focus:border-[#FF9F0D] focus:outline-none focus:ring-2 focus:ring-[#FF9F0D]/30"
+                  />
+                </div>
+              ))}
+
+              <div className="mt-4 grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="country" className="sr-only">
+                    Country
+                  </label>
+                  <select
+                    id="country"
+                    className="w-full rounded-lg border border-gray-300 p-3 focus:border-[#FF9F0D] focus:outline-none focus:ring-2 focus:ring-[#FF9F0D]/30"
+                  >
+                    <option>Choose country</option>
+                    <option>Pakistan</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="city" className="sr-only">
+                    City
+                  </label>
+                  <select
+                    id="city"
+                    className="w-full rounded-lg border border-gray-300 p-3 focus:border-[#FF9F0D] focus:outline-none focus:ring-2 focus:ring-[#FF9F0D]/30"
+                  >
+                    <option>Choose city</option>
+                    <option>Karachi</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="zip" className="sr-only">
+                    Zip code
+                  </label>
+                  <input
+                    id="zip"
+                    type="text"
+                    placeholder="Zip code"
+                    className="w-full rounded-lg border border-gray-300 p-3 focus:border-[#FF9F0D] focus:outline-none focus:ring-2 focus:ring-[#FF9F0D]/30"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="address1" className="sr-only">
+                    Address 1
+                  </label>
+                  <input
+                    id="address1"
+                    type="text"
+                    placeholder="Address 1"
+                    className="w-full rounded-lg border border-gray-300 p-3 focus:border-[#FF9F0D] focus:outline-none focus:ring-2 focus:ring-[#FF9F0D]/30"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <label htmlFor="address2" className="sr-only">
+                  Address 2
+                </label>
                 <input
-                required
+                  id="address2"
                   type="text"
-                  placeholder="First name"
-                  className="border border-gray-300 p-3 rounded-lg w-full"
-                />
-                <input
-                  type="text"
-                  placeholder="Last name"
-                  className="border border-gray-300 p-3 rounded-lg w-full"
+                  placeholder="Address 2"
+                  className="w-full rounded-lg border border-gray-300 p-3 focus:border-[#FF9F0D] focus:outline-none focus:ring-2 focus:ring-[#FF9F0D]/30"
                 />
               </div>
-              <input
-              required
-                type="email"
-                placeholder="Email address"
-                className="border border-gray-300 p-3 rounded-lg w-full mt-4"
-              />
-              <input
-              required
-                type="text"
-                placeholder="Phone number"
-                className="border border-gray-300 p-3 rounded-lg w-full mt-4"
-              />
-              <input
-              required
-                type="text"
-                placeholder="Company"
-                className="border border-gray-300 p-3 rounded-lg w-full mt-4"
-              />
-              <div className="grid grid-cols-2 gap-4 mt-4">
-                <select className="border border-gray-300 p-3 rounded-lg w-full">
-                  <option>Choose country</option>
-                  
-                  <option>Pakistan</option>
-                </select>
-                <select className="border border-gray-300 p-3 rounded-lg w-full">
-                  <option>Choose city</option>
-                 
-                  <option>Karachi</option>
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-4 mt-4">
-                <input
-                  type="text"
-                  placeholder="Zip code"
-                  className="border border-gray-300 p-3 rounded-lg w-full"
-                />
-                <input
-                  type="text"
-                  placeholder="Address 1"
-                  className="border border-gray-300 p-3 rounded-lg w-full"
-                />
-              </div>
-              <input
-                type="text"
-                placeholder="Address 2"
-                className="border border-gray-300 p-3 rounded-lg w-full mt-4"
-              />
             </form>
           </div>
 
-          {/* Order Summary Section */}
           <div>
-            <h2 className="text-lg font-semibold mb-6">Order Summary</h2>
+            <h2 className="mb-6 text-lg font-semibold">Order Summary</h2>
             <div className="space-y-4">
-              {/* Product Items */}
-              {cartItems.length > 0 ? (
-                cartItems.map((item) => (
+              {!ready ? (
+                <p className="text-sm text-gray-500">Loading your order…</p>
+              ) : cartItems.length > 0 ? (
+                cartItems.map((item, index) => (
                   <div
-                    key={item.id}
+                    key={item.id || index}
                     className="flex items-center justify-between border-b pb-4"
                   >
-                    <Image
-                      src={item.image || '/placeholder-image.png'}
-                      alt={item.name}
-                      className="w-16 h-16 rounded-lg"
-                      width={64}
-                      height={64}
-                    />
-                    <div className="flex-1 ml-4">
-                      <h3 className="font-semibold text-[16px]">{item.name}</h3>
+                    <div className="h-16 w-16 overflow-hidden rounded-lg bg-gray-100">
+                      {item.image ? (
+                        <Image
+                          src={item.image}
+                          alt={item.name}
+                          width={64}
+                          height={64}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-xs text-gray-400">
+                          N/A
+                        </div>
+                      )}
+                    </div>
+                    <div className="ml-4 flex-1">
+                      <h3 className="text-[16px] font-semibold">{item.name}</h3>
                       <p className="text-sm text-gray-500">
                         Quantity: {item.quantity}
                       </p>
                       <p className="text-sm font-bold">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        {formatPrice(item.price * item.quantity)}
                       </p>
                     </div>
                   </div>
                 ))
               ) : (
-                <p className="text-sm text-gray-500">No items in the cart.</p>
+                <p className="text-sm text-gray-500">
+                  No items in the cart.{" "}
+                  <Link href="/Shop" className="font-medium text-[#FF9F0D] hover:underline">
+                    Browse the shop
+                  </Link>
+                </p>
               )}
             </div>
 
-            {/* Pricing Details */}
             <div className="mt-6 flex flex-col gap-2">
               <div className="flex justify-between text-sm">
                 <p>Sub-total</p>
-                <p>${subtotal.toFixed(2)}</p>
+                <p>{formatPrice(subtotal)}</p>
               </div>
               <div className="flex justify-between text-sm">
                 <p>Shipping</p>
-                <p>{shippingCost === 0 ? 'Free' : `$${shippingCost.toFixed(2)}`}</p>
+                <p>{SHIPPING_COST === 0 ? "Free" : formatPrice(SHIPPING_COST)}</p>
               </div>
               <div className="flex justify-between text-sm">
                 <p>Discount</p>
-                <p>{discount * 100}%</p>
+                <p>{DISCOUNT_RATE * 100}%</p>
               </div>
               <div className="flex justify-between text-sm">
                 <p>Tax</p>
-                <p>${tax.toFixed(2)}</p>
+                <p>{formatPrice(tax)}</p>
               </div>
-              <div className="flex justify-between font-bold text-lg mt-4">
+              <div className="mt-4 flex justify-between text-lg font-bold">
                 <p>Total</p>
-                <p>${total.toFixed(2)}</p>
+                <p>{formatPrice(total)}</p>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            
-            <button onClick={handlePlaceOrder} className="bg-[#FF9F0D] text-white py-2 px-6 rounded-lg w-full mt-6">
+            <button
+              type="button"
+              onClick={handlePlaceOrder}
+              disabled={cartItems.length === 0}
+              className="mt-6 w-full rounded-lg bg-[#FF9F0D] px-6 py-2 text-white transition-colors hover:bg-[#ff8700] disabled:cursor-not-allowed disabled:opacity-50"
+            >
               Place an order
             </button>
           </div>
         </div>
 
-        {/* Footer Buttons */}
-        <div className="flex justify-between mt-8 items-center">
-          <Link href={"./Cart"}><button className="text-gray-500 underline">Back to cart</button></Link>
-          <button className="bg-[#FF9F0D] text-white py-2 px-6 rounded-lg">
-            Proceed to shipping
-          </button>
+        <div className="mt-8 flex items-center justify-between">
+          <Link href="/Cart" className="text-gray-500 underline">
+            Back to cart
+          </Link>
         </div>
       </div>
     </div>

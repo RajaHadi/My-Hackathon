@@ -1,166 +1,220 @@
-'use client';
+"use client";
+
 import Link from "next/link";
+import Image from "next/image";
+import { useEffect, useState } from "react";
 import Footer from "../HomeComponents/Footer";
 import Navbar from "../Navbar";
-import { useState, useEffect } from "react";
+import { formatPrice } from "@/lib/format";
+
+type CartItem = {
+  id: string;
+  _id?: string;
+  name: string;
+  price: number;
+  quantity: number;
+  image?: string;
+};
 
 export default function ShoppingCart() {
-  type CartItem = {
-    id: string;
-    _id?: string;
-    name: string;
-    price: number;
-    quantity: number; 
-    image?: string;
-  };
-  
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  
+  const [ready, setReady] = useState(false);
+
   useEffect(() => {
     const savedCart = localStorage.getItem("cart");
     const parsedCart: CartItem[] = savedCart ? JSON.parse(savedCart) : [];
-    
-    // Map _id to id if _id exists
+
     const initializedCart = parsedCart.map((item) => ({
       ...item,
-      id: item._id || item.id, 
-      quantity: item.quantity || 1,
+      id: item._id || item.id,
+      price: Number(item.price) || 0,
+      quantity: Math.max(1, Number(item.quantity) || 1),
     }));
-  
-    console.log("Initialized cart items:", initializedCart); 
+
     setCartItems(initializedCart);
+    setReady(true);
   }, []);
-  
-  
-  
-  
-  const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const shippingCharge = 10.0;
-  const totalAmount = subtotal + shippingCharge;
-  const removeItem = (id: string) => {
-    console.log("Removing item with id:", id); 
-    if (!id) {
-      console.error("Item id is missing or invalid.");
-      return;
-    }
-    
-    const updatedCart = cartItems.filter((item) => item.id !== id);
-    console.log("Updated cart items:", updatedCart); 
-    
-    setCartItems(updatedCart);
-    localStorage.setItem("cart", JSON.stringify(updatedCart));
+
+  const persist = (items: CartItem[]) => {
+    setCartItems(items);
+    localStorage.setItem("cart", JSON.stringify(items));
   };
-  
-  
-  
+
+  const subtotal = cartItems.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+  const shippingCharge = cartItems.length > 0 ? 10 : 0;
+  const totalAmount = subtotal + shippingCharge;
+
+  const removeItem = (id: string) => {
+    persist(cartItems.filter((item) => item.id !== id));
+  };
 
   const updateQuantity = (id: string, quantity: number) => {
-    const updatedCart = cartItems.map((item) =>
-      item.id === id ? { ...item, quantity: Math.max(1, quantity) } : item
+    const safeQuantity = Number.isFinite(quantity) ? Math.max(1, Math.floor(quantity)) : 1;
+    persist(
+      cartItems.map((item) =>
+        item.id === id ? { ...item, quantity: safeQuantity } : item
+      )
     );
-    setCartItems(updatedCart);
-    localStorage.setItem("cart", JSON.stringify(updatedCart)); 
   };
-  
 
   return (
     <>
       <Navbar />
-      <div className="bg-gray-100 min-h-screen">
-        <header className="bg-black text-white p-6 text-center">
+      <main className="min-h-screen bg-gray-100">
+        <header className="bg-black p-6 text-center text-white">
           <h1 className="text-3xl font-bold">Shopping Cart</h1>
         </header>
 
-        <div className="max-w-5xl mx-auto mt-10 p-4 sm:p-6 bg-white shadow-lg rounded-lg">
-          {cartItems.length === 0 ? (
-            <div className="text-center text-gray-500 py-10">
+        <div className="mx-auto mt-10 max-w-5xl rounded-lg bg-white p-4 shadow-lg sm:p-6">
+          {!ready ? (
+            <p className="py-10 text-center text-gray-500">Loading your cart…</p>
+          ) : cartItems.length === 0 ? (
+            <div className="py-10 text-center text-gray-500">
               <h2 className="text-xl font-semibold">Your cart is empty!</h2>
+              <p className="mt-2 text-sm">Browse the menu and add something tasty.</p>
+              <Link
+                href="/Shop"
+                className="mt-6 inline-block rounded-md bg-[#FF9F0D] px-6 py-2 font-semibold text-white transition-colors hover:bg-[#ff8700]"
+              >
+                Continue shopping
+              </Link>
             </div>
           ) : (
             <>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse">
+                  <caption className="sr-only">Items in your shopping cart</caption>
                   <thead>
                     <tr className="border-b border-gray-300 text-left text-sm sm:text-base">
-                      <th className="p-2 sm:p-4">Product</th>
-                      <th className="p-2 sm:p-4">Price</th>
-                      <th className="p-2 sm:p-4">Quantity</th>
-                      <th className="p-2 sm:p-4">Total</th>
-                      <th className="p-2 sm:p-4">Remove</th>
+                      <th scope="col" className="p-2 sm:p-4">Product</th>
+                      <th scope="col" className="p-2 sm:p-4">Price</th>
+                      <th scope="col" className="p-2 sm:p-4">Quantity</th>
+                      <th scope="col" className="p-2 sm:p-4">Total</th>
+                      <th scope="col" className="p-2 sm:p-4">Remove</th>
                     </tr>
                   </thead>
                   <tbody>
-  {cartItems.map((item, index) => (
-    <tr key={item.id || index} className="border-b border-gray-200 text-sm sm:text-base">
-      <td className="p-2 sm:p-4 flex items-center">
-        <img
-          src={item.image || "/placeholder-image.png"}
-          alt={item.name}
-          className="w-12 h-12 sm:w-16 sm:h-16 rounded-md mr-2 sm:mr-4"
-        />
-        <span className="truncate max-w-[200px] md:max-w-none">{item.name}</span>
-      </td>
-      <td className="p-2 sm:p-4">${item.price.toFixed(2)}</td>
-      <td className="p-2 sm:p-4">
-        <input
-          type="number"
-          value={item.quantity}
-          onChange={(e) => updateQuantity(item.id, parseInt(e.target.value, 10))}
-          className="border p-1 sm:p-2 w-12 sm:w-16 text-center"
-          min="1"
-        />
-      </td>
-      <td className="p-2 sm:p-4">${(item.price * item.quantity).toFixed(2)}</td>
-      <td
-        className="p-2 sm:p-4 text-red-500 cursor-pointer"
-        onClick={() => removeItem(item.id)}
-      >
-        X
-      </td>
-    </tr>
-  ))}
-</tbody>
-
+                    {cartItems.map((item) => (
+                      <tr
+                        key={item.id}
+                        className="border-b border-gray-200 text-sm sm:text-base"
+                      >
+                        <td className="flex items-center p-2 sm:p-4">
+                          <div className="mr-2 h-12 w-12 flex-shrink-0 overflow-hidden rounded-md bg-gray-100 sm:mr-4 sm:h-16 sm:w-16">
+                            {item.image ? (
+                              <Image
+                                src={item.image}
+                                alt={item.name}
+                                width={64}
+                                height={64}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-xs text-gray-400">
+                                N/A
+                              </div>
+                            )}
+                          </div>
+                          <span className="max-w-[200px] truncate md:max-w-none">
+                            {item.name}
+                          </span>
+                        </td>
+                        <td className="p-2 sm:p-4">{formatPrice(item.price)}</td>
+                        <td className="p-2 sm:p-4">
+                          <label htmlFor={`qty-${item.id}`} className="sr-only">
+                            Quantity for {item.name}
+                          </label>
+                          <input
+                            id={`qty-${item.id}`}
+                            type="number"
+                            value={item.quantity}
+                            onChange={(event) =>
+                              updateQuantity(item.id, Number(event.target.value))
+                            }
+                            className="w-12 border p-1 text-center sm:w-16 sm:p-2"
+                            min={1}
+                          />
+                        </td>
+                        <td className="p-2 sm:p-4">
+                          {formatPrice(item.price * item.quantity)}
+                        </td>
+                        <td className="p-2 sm:p-4">
+                          <button
+                            type="button"
+                            onClick={() => removeItem(item.id)}
+                            aria-label={`Remove ${item.name} from cart`}
+                            className="rounded p-1 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600"
+                          >
+                            <svg
+                              className="h-5 w-5"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2"
+                                d="M6 18L18 6M6 6l12 12"
+                              />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
 
-              <div className="mt-6 flex flex-col md:flex-row gap-4">
+              <div className="mt-6 flex flex-col gap-4 md:flex-row">
                 <div className="w-full md:w-1/2">
+                  <label htmlFor="coupon" className="sr-only">
+                    Coupon code
+                  </label>
                   <input
+                    id="coupon"
                     type="text"
                     placeholder="Enter coupon code"
-                    className="w-full border p-3 rounded-md text-sm sm:text-base"
+                    className="w-full rounded-md border p-3 text-sm focus:border-[#FF9F0D] focus:outline-none focus:ring-2 focus:ring-[#FF9F0D]/30 sm:text-base"
                   />
-                  <button className="mt-2 w-full md:w-auto bg-[#FF9F0D] text-white px-6 py-2 rounded-md text-sm sm:text-base">
+                  <button
+                    type="button"
+                    className="mt-2 w-full rounded-md bg-[#FF9F0D] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#ff8700] sm:text-base md:w-auto"
+                  >
                     Apply
                   </button>
                 </div>
 
-                <div className="w-full md:w-1/2 bg-gray-100 p-4 sm:p-6 rounded-md shadow-md">
+                <div className="w-full rounded-md bg-gray-100 p-4 shadow-md sm:p-6 md:w-1/2">
                   <h2 className="text-lg font-semibold">Total Bill</h2>
-                  <div className="flex justify-between mt-2">
+                  <div className="mt-2 flex justify-between">
                     <span>Cart Subtotal:</span>
-                    <span>${subtotal.toFixed(2)}</span>
+                    <span>{formatPrice(subtotal)}</span>
                   </div>
-                  <div className="flex justify-between mt-2">
+                  <div className="mt-2 flex justify-between">
                     <span>Shipping Charge:</span>
-                    <span>${shippingCharge.toFixed(2)}</span>
+                    <span>{formatPrice(shippingCharge)}</span>
                   </div>
-                  <div className="flex justify-between mt-4 text-lg font-bold">
+                  <div className="mt-4 flex justify-between text-lg font-bold">
                     <span>Total Amount:</span>
-                    <span>${totalAmount.toFixed(2)}</span>
+                    <span>{formatPrice(totalAmount)}</span>
                   </div>
-                  <Link href={"./CheckOut"}
-                    onClick={() => localStorage.setItem("checkoutCart", JSON.stringify(cartItems))}>
-                  <button className="mt-4 w-full bg-[#FF9F0D] text-white py-2 rounded-md text-sm sm:text-base">
+                  <Link
+                    href="/CheckOut"
+                    className="mt-4 block w-full rounded-md bg-[#FF9F0D] py-2 text-center text-sm font-semibold text-white transition-colors hover:bg-[#ff8700] sm:text-base"
+                  >
                     Proceed to Checkout
-                  </button></Link>
+                  </Link>
                 </div>
               </div>
             </>
           )}
         </div>
-      </div>
+      </main>
       <Footer />
     </>
   );
